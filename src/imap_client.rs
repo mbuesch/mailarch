@@ -4,11 +4,11 @@ use async_imap::{
     Client, Session,
     types::{Capability, NameAttribute},
 };
-use chrono::{TimeDelta, Utc};
 use itertools::sorted_unstable;
+use jiff::Timestamp;
 use log::{debug, error, warn};
 use rustls_native_certs::load_native_certs;
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 use tokio::net::TcpStream;
 use tokio_rustls::{
     TlsConnector,
@@ -39,6 +39,22 @@ pub struct MailboxInfo {
     pub name: String,
     /// Hierarchy delimiter used by the server (e.g. `/` or `.`).
     pub delimiter: char,
+}
+
+fn archivable_search_criteria(now: Timestamp, min_age_days: u32) -> ah::Result<String> {
+    if min_age_days == 0 {
+        return Ok("SEEN".to_owned());
+    }
+
+    let delta = Duration::from_secs(u64::from(min_age_days) * 24 * 60 * 60);
+    // IMAP BEFORE excludes its date, so advance one day to include the cutoff date.
+    let cutoff = now
+        .checked_sub(delta)
+        .context("Failed to calculate min-age cutoff")?
+        .checked_add(Duration::from_secs(24 * 60 * 60))
+        .context("Failed to calculate inclusive min-age cutoff")?;
+
+    Ok(format!("SEEN BEFORE {}", cutoff.strftime("%d-%b-%Y")))
 }
 
 impl ImapClient {
@@ -119,17 +135,7 @@ impl ImapClient {
     pub async fn fetch_archivable_uids(&mut self, min_age_days: u32) -> ah::Result<Vec<u32>> {
         let session = self.session.as_mut().context("Not connected")?;
 
-        let delta = TimeDelta::try_days(i64::from(min_age_days)).with_context(|| {
-            format!("min_age_days={min_age_days} is too large to represent as a duration")
-        })?;
-        // Calculate the cutoff date.
-        // Add 1 day to be inclusive of messages that are exactly min_age_days old.
-        let cutoff = (Utc::now() - delta) + TimeDelta::days(1);
-        // IMAP date format: DD-Mon-YYYY
-        let cutoff_date = cutoff.format("%d-%b-%Y");
-
-        // Search for read messages older than the cutoff
-        let search_criteria = format!("SEEN BEFORE {cutoff_date}");
+        let search_criteria = archivable_search_criteria(Timestamp::now(), min_age_days)?;
         debug!("IMAP SEARCH: {search_criteria}");
 
         let uid_set = session
@@ -265,5 +271,41 @@ impl Drop for ImapClient {
                 error!("IMAP session dropped outside of async runtime; LOGOUT not sent");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn search_criteria_uses_inclusive_utc_cutoff_date() {
+        let now: Timestamp = "2024-03-01T23:59:59Z".parse().unwrap();
+        assert_eq!(
+            archivable_search_criteria(now, 30).unwrap(),
+            "SEEN BEFORE 01-Feb-2024"
+        );
+        assert_eq!(
+            archivable_search_criteria(now, 1).unwrap(),
+            "SEEN BEFORE 01-Mar-2024"
+        );
+    }
+
+    #[test]
+    fn search_criteria_without_age_limit() {
+        assert_eq!(
+            archivable_search_criteria(Timestamp::UNIX_EPOCH, 0).unwrap(),
+            "SEEN"
+        );
+    }
+
+    #[test]
+    fn search_criteria_reports_out_of_range_cutoff() {
+        let error = archivable_search_criteria(Timestamp::UNIX_EPOCH, u32::MAX).unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("Failed to calculate min-age cutoff")
+        );
     }
 }
