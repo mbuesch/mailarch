@@ -35,17 +35,17 @@ toml = "1"
 [lints.clippy]
 # Lints from `cargo` group
 cargo = "warn"
-cargo-common-metadata = { level = "allow", priority = 1 }
-multiple-crate-versions = { level = "allow", priority = 1 }
+cargo_common_metadata = { level = "allow", priority = 1 }
+multiple_crate_versions = { level = "allow", priority = 1 }
 
 # Lints from `pedantic` group
 pedantic = "warn"
 default_trait_access = { level = "allow", priority = 1 }
-missing-errors-doc = { level = "allow", priority = 1 }
-missing-panics-doc = { level = "allow", priority = 1 }
-similar-names = { level = "allow", priority = 1 }
-struct-excessive-bools = { level = "allow", priority = 1 }
-too-many-lines = { level = "allow", priority = 1 }
+missing_errors_doc = { level = "allow", priority = 1 }
+missing_panics_doc = { level = "allow", priority = 1 }
+similar_names = { level = "allow", priority = 1 }
+struct_excessive_bools = { level = "allow", priority = 1 }
+too_many_lines = { level = "allow", priority = 1 }
 
 # Lints from `restriction` group
 clone_on_ref_ptr = "warn"
