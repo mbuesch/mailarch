@@ -1,0 +1,11 @@
+# -*- coding: utf-8 -*-
+
+[advisories]
+ignore = [
+    # chrono is unmaintained
+    "RUSTSEC-2026-0543",
+    # pin-utils is unmaintained
+    "RUSTSEC-2026-0441",
+]
+
+# vim: ts=4 sw=4 expandtab
