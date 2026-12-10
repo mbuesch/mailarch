@@ -2,8 +2,8 @@ use crate::config::{Config, MailboxFormat};
 use anyhow::{self as ah, Context as _, format_err as err};
 use log::{debug, info, warn};
 use redb::{
-    Database, MultimapTableDefinition, ReadableDatabase as _, ReadableTable as _,
-    ReadableTableMetadata as _, TableDefinition, TableError,
+    Database, MultimapTableDefinition, ReadableDatabase as _, ReadableMultimapTable as _,
+    ReadableTable as _, ReadableTableMetadata as _, TableDefinition, TableError,
 };
 use sha3::{Digest as _, Sha3_224};
 use std::{
